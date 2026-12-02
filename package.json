@@ -11,6 +11,6 @@
     "@types/node": "20.19.43",
     "karabiner.ts": "1.38.0",
     "tsx": "4.23.15",
-    "typescript": "5.9.3"
+    "typescript": "7.0.2"
   }
 }
