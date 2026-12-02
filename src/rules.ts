@@ -1,0 +1,174 @@
+import {
+  FromKeyParam,
+  Modifier,
+  ToEvent,
+  ToKeyCode,
+  ifDevice,
+  ifVar,
+  map,
+  rule,
+} from 'karabiner.ts'
+
+/** A single command inside a hyper sublayer. */
+type LayerCommand = { to: ToEvent[]; description?: string }
+type Sublayer = LayerCommand | Partial<Record<FromKeyParam, LayerCommand>>
+
+const open = (...what: string[]): LayerCommand => ({
+  to: what.map((w) => ({ shell_command: `open ${w}` })),
+  description: `Open ${what.join(' & ')}`,
+})
+
+const app = (name: string): LayerCommand => open(`-a '${name}.app'`)
+
+const window = (name: string): LayerCommand => ({
+  to: [
+    {
+      shell_command: `open -g raycast://extensions/raycast/window-management/${name}`,
+    },
+  ],
+  description: `Window: ${name}`,
+})
+
+const press = (key_code: ToKeyCode, modifiers?: Modifier[]): LayerCommand => ({
+  to: [{ key_code, modifiers }],
+})
+
+const sublayers = {
+  spacebar: open('raycast://extensions/stellate/mxstbr-commands/create-notion-todo'),
+  // ctrl + a for tmux prefix
+  a: press('a', ['left_control']),
+  // b = "B"rowse
+  b: {
+    c: open('https://claude.ai'),
+    g: open('https://github.com/notifications'),
+    m: open('https://9to5mac.com/'),
+    p: open('raycast://extensions/luolei/karakeep/createBookmark?List=Projects'),
+    r: open('https://reddit.com'),
+    y: open('https://www.youtube.com'),
+  },
+  // o = "Open" applications
+  o: {
+    b: app('Brave Browser'),
+    c: app('Calendar'),
+    d: {
+      to: [{ shell_command: "open -a 'Finder.app' ~/Downloads" }],
+      description: 'Open Downloads',
+    },
+    f: app('Finder'),
+    i: app('Messages'),
+    m: app('Music'),
+    p: app('Bitwarden'),
+    r: app('Discord'),
+    s: app('Signal'),
+    t: app('Ghostty'),
+    v: app('Visual Studio Code - Insiders'),
+    w: app('Whatsapp'),
+    y: app('System Settings'),
+    z: app('zoom.us'),
+  },
+  // w = "Window"
+  w: {
+    k: window('top-half'),
+    j: window('bottom-half'),
+    h: window('left-half'),
+    l: window('right-half'),
+    f: window('maximize'),
+    c: window('almost-maximize'),
+  },
+  // s = "System"
+  s: {
+    u: press('volume_increment'),
+    j: press('volume_decrement'),
+    i: press('display_brightness_increment'),
+    k: press('display_brightness_decrement'),
+    l: press('q', ['right_control', 'right_command']),
+    p: press('play_or_pause'),
+    semicolon: press('fastforward'),
+    e: open('raycast://extensions/tonka3000/homeassistant/lights'),
+    // "D"o not disturb toggle
+    d: open('raycast://extensions/yakitrak/do-not-disturb/toggle?launchType=background'),
+    c: open('raycast://extensions/raycast/system/open-camera'),
+  },
+  // v = "moVe" which isn't "m" because we want it to be on the left hand
+  // so that hjkl work like they do in vim
+  v: {
+    h: press('left_arrow'),
+    j: press('down_arrow'),
+    k: press('up_arrow'),
+    l: press('right_arrow'),
+    // Magicmove via homerow.app
+    m: press('k', ['right_shift', 'right_command']),
+    // Scroll mode via homerow.app
+    s: press('j', ['right_shift', 'right_command']),
+    d: press('d', ['right_shift', 'right_option']),
+    u: press('page_down'),
+    i: press('page_up'),
+  },
+  // c = Musi*c* which isn't "m" because we want it to be on the left hand
+  c: {
+    p: press('play_or_pause'),
+    n: press('fastforward'),
+    b: press('rewind'),
+  },
+  // r = "Raycast"
+  r: {
+    c: open('raycast://extensions/thomas/color-picker/pick-color'),
+    n: open('raycast://script-commands/dismiss-notifications'),
+    e: open('raycast://extensions/raycast/emoji-symbols/search-emoji-symbols'),
+    h: open('raycast://extensions/raycast/clipboard-history/clipboard-history'),
+  },
+} satisfies Partial<Record<FromKeyParam, Sublayer>>
+
+// The default value of a variable is 0, so "no sublayer" needs no setup.
+export const LAYER_VAR = 'hyper_sublayer'
+const entries = Object.entries(sublayers) as Array<[FromKeyParam, Sublayer]>
+const isCommand = (v: Sublayer): v is LayerCommand => 'to' in v
+
+// Only set a description when there is one, so the JSON stays clean.
+const describe = <T extends { description(d: string): T }>(b: T, d?: string) =>
+  d ? b.description(d) : b
+
+const hyperRules = entries.map(([key, value]) => {
+  if (isCommand(value)) {
+    return rule(`Hyper Key + ${key}`).manipulators([
+      describe(
+        map(key, { optional: 'any' })
+          .condition(ifVar('hyper', 1), ifVar(LAYER_VAR, 0))
+          .to(value.to),
+        value.description,
+      ),
+    ])
+  }
+
+  return rule(`Hyper Key sublayer "${key}"`).manipulators([
+    // Holding the sublayer key enables it; releasing it disables it again.
+    // Only one sublayer is active at a time: pressing another sublayer key
+    // switches to it.
+    map(key, { optional: 'any' })
+      .condition(ifVar('hyper', 1))
+      .toVar(LAYER_VAR, key, 0)
+      .description(`Hold Hyper + ${key}`),
+    ...Object.entries(value as Partial<Record<FromKeyParam, LayerCommand>>).map(
+      ([commandKey, command]) =>
+        describe(
+          map(commandKey as FromKeyParam, { optional: 'any' })
+            .condition(ifVar(LAYER_VAR, key))
+            .to(command.to),
+          command.description,
+        ),
+    ),
+  ])
+})
+
+export const rules = [
+  rule('Fn -> Control (Built-in Keyboard)').condition(ifDevice({ is_built_in_keyboard: true })).manipulators([
+    map('fn').to('left_control'),
+  ]),
+  rule('Hyper Key (⌃⌥⇧⌘)').manipulators([
+    map('caps_lock', { optional: 'any' })
+      .toVar('hyper', 1, 0)
+      .toIfAlone('escape')
+      .description('Caps Lock -> Hyper Key'),
+  ]),
+  ...hyperRules,
+]

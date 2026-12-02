@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsx src/index.ts",
-    "update": "npm update karabiner.ts"
+    "typecheck": "tsc",
+    "test": "node --import tsx --test src/rules.test.ts"
   },
   "devDependencies": {
     "@types/node": "^20",
