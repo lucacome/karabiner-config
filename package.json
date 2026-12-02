@@ -8,9 +8,9 @@
     "test": "node --import tsx --test src/rules.test.ts"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "20.19.43",
     "karabiner.ts": "1.38.0",
-    "tsx": "^4",
-    "typescript": "^5"
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
   }
 }
