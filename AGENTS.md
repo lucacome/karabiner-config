@@ -6,7 +6,7 @@ This repo generates a personal Karabiner-Elements config. One user, one Mac, no 
 
 - `src/rules.ts` — every key mapping. Edit here.
 - `src/index.ts` — 4 lines: `writeToProfile('Default', rules)`.
-- `src/rules.test.ts` — `node:test` checks for layer gating, duplicate keys and shell command format.
+- `src/rules.test.ts` — `node:test` checks for layer gating, duplicate keys, shell command format and app targets.
 - `README.md` — the human key reference. Update its tables when keys change.
 
 ## Commands
@@ -17,6 +17,8 @@ npm run typecheck # must pass
 npm run build     # DESTRUCTIVE, see below
 npm run dev       # DESTRUCTIVE, rewrites on every save
 ```
+
+CI (`.github/workflows/ci.yml`) runs `npm test` and `npm run typecheck` on pushes to `main` and on pull requests.
 
 `npm run build` replaces the `complex_modifications` of the **Default** profile in the live `~/.config/karabiner/karabiner.json`, and Karabiner reloads it instantly. Do not run it unless the user asks. There is no dry-run flag.
 
@@ -33,10 +35,10 @@ HOME="$tmp" npx tsx src/index.ts
 All keys live in the `sublayers` object in `src/rules.ts`:
 
 - `open('https://...')` — open a URL or Raycast deeplink.
-- `app('Name')` — launch `Name.app`.
+- `app('Name', 'com.example.app')` — launch an app by bundle identifier. It emits `software_function.open_application`, not a shell command.
 - `press('key', modifiers?)` — send a key.
 - `window('top-half')` — Raycast window command.
-- `{ to: [...], description: '...' }` — anything else.
+- `{ to: [...], description: '...' }` — anything else, e.g. `frontmost_application_history_index: 1` for the previous app.
 
 A top-level entry is a one-shot Hyper + key. An object entry is a layer: the key activates it while held and its children are the commands. Don't hand-write conditions; `hyperRules` gates each command on the layer variable `hyper_sublayer`.
 

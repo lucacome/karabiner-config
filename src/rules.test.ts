@@ -17,6 +17,16 @@ const shellCommands = built.flatMap((r) =>
   ),
 )
 
+const openApplications = built.flatMap((r) =>
+  basics(r).flatMap((m) =>
+    (m.to ?? []).flatMap((e) =>
+      'software_function' in e && 'open_application' in e.software_function
+        ? [e.software_function.open_application]
+        : [],
+    ),
+  ),
+)
+
 test('every sublayer key holds the layer variable and clears it on release', () => {
   assert.ok(layerRules.length > 0)
   for (const r of layerRules) {
@@ -56,5 +66,18 @@ test('shell commands are single-spaced and start with open', () => {
   for (const command of shellCommands) {
     assert.match(command, /^open /)
     assert.doesNotMatch(command, / {2}/)
+  }
+})
+
+test('apps use open_application with a bundle id or a history index', () => {
+  assert.ok(openApplications.length >= 13)
+  for (const app of openApplications) {
+    if ('bundle_identifier' in app) {
+      assert.match(app.bundle_identifier, /^[\w.-]+$/)
+    } else if ('frontmost_application_history_index' in app) {
+      assert.ok(app.frontmost_application_history_index >= 1)
+    } else {
+      assert.fail(`open_application without a target: ${JSON.stringify(app)}`)
+    }
   }
 })

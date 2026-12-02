@@ -19,6 +19,7 @@ Below, **Hyper** means "hold Caps Lock". **Hyper + B + C** means "hold Caps Lock
 
 | Keys | Action |
 | --- | --- |
+| Hyper + Tab | Focus the previous app |
 | Hyper + Space | New Notion todo (Raycast) |
 | Hyper + A | Ctrl + A (tmux prefix) |
 
@@ -128,18 +129,18 @@ If your profile has a different name, change it in `src/index.ts`. This **replac
 
 All keys live in the `sublayers` object in `src/rules.ts`. A key can be:
 
-- `open('https://...')` — open a URL;
-- `app('Brave Browser')` — launch an app by name;
+- `open('https://...')` — open a URL or Raycast deeplink;
+- `app('Brave Browser', 'com.brave.Browser')` — launch an app by bundle identifier (find it in EventViewer → Frontmost Application);
 - `press('left_arrow')` — send a key, optionally with modifiers, e.g. `press('q', ['right_control', 'right_command'])`;
 - `window('top-half')` — a Raycast window command;
 - a full `{ to: [...], description: '...' }` object for anything else.
 
 A top-level entry like `a: press('a', ['left_control'])` becomes a one-shot Hyper + A. An object entry like `o: { ... }` becomes a layer: the key itself activates it and its children are the commands.
 
-The tests check that no key appears twice inside a layer, that every command is gated on its own layer, and that shell commands are well formed. Keep the tables above in sync when you add a key.
+The tests check that no key appears twice inside a layer, that every command is gated on its own layer, that shell commands are well formed, and that every `open_application` targets a bundle ID or an app-history index. Keep the tables above in sync when you add a key.
 
 ```sh
-npm test        # layer gating, duplicate keys, shell command format
+npm test        # layer gating, duplicate keys, shell commands and app targets
 npm run typecheck
 npm run dev     # regenerate on save
 ```

@@ -18,7 +18,17 @@ const open = (...what: string[]): LayerCommand => ({
   description: `Open ${what.join(' & ')}`,
 })
 
-const app = (name: string): LayerCommand => open(`-a '${name}.app'`)
+// Bundle IDs instead of `open -a`: no shell process, and no name matching.
+const app = (name: string, bundleIdentifier: string): LayerCommand => ({
+  to: [
+    {
+      software_function: {
+        open_application: { bundle_identifier: bundleIdentifier },
+      },
+    },
+  ],
+  description: `Open ${name}`,
+})
 
 const window = (name: string): LayerCommand => ({
   to: [
@@ -35,6 +45,17 @@ const press = (key_code: ToKeyCode, modifiers?: Modifier[]): LayerCommand => ({
 
 const sublayers = {
   spacebar: open('raycast://extensions/stellate/mxstbr-commands/create-notion-todo'),
+  // Focus the app you were in before this one (Karabiner's own app history).
+  tab: {
+    to: [
+      {
+        software_function: {
+          open_application: { frontmost_application_history_index: 1 },
+        },
+      },
+    ],
+    description: 'Focus previous app',
+  },
   // ctrl + a for tmux prefix
   a: press('a', ['left_control']),
   // b = "B"rowse
@@ -48,23 +69,23 @@ const sublayers = {
   },
   // o = "Open" applications
   o: {
-    b: app('Brave Browser'),
-    c: app('Calendar'),
+    b: app('Brave Browser', 'com.brave.Browser'),
+    c: app('Calendar', 'com.apple.iCal'),
     d: {
       to: [{ shell_command: "open -a 'Finder.app' ~/Downloads" }],
       description: 'Open Downloads',
     },
-    f: app('Finder'),
-    i: app('Messages'),
-    m: app('Music'),
-    p: app('Bitwarden'),
-    r: app('Discord'),
-    s: app('Signal'),
-    t: app('Ghostty'),
-    v: app('Visual Studio Code - Insiders'),
-    w: app('Whatsapp'),
-    y: app('System Settings'),
-    z: app('zoom.us'),
+    f: app('Finder', 'com.apple.finder'),
+    i: app('Messages', 'com.apple.MobileSMS'),
+    m: app('Music', 'com.apple.Music'),
+    p: app('Bitwarden', 'com.bitwarden.desktop'),
+    r: app('Discord', 'com.hnc.Discord'),
+    s: app('Signal', 'org.whispersystems.signal-desktop'),
+    t: app('Ghostty', 'com.mitchellh.ghostty'),
+    v: app('Visual Studio Code - Insiders', 'com.microsoft.VSCodeInsiders'),
+    w: app('WhatsApp', 'net.whatsapp.WhatsApp'),
+    y: app('System Settings', 'com.apple.systempreferences'),
+    z: app('Zoom', 'us.zoom.xos'),
   },
   // w = "Window"
   w: {
