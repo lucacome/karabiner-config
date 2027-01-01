@@ -4,6 +4,9 @@ import { LAYER_VAR, rules } from './rules'
 
 const built = rules.map((r) => r.build())
 const layerRules = built.filter((r) => r.description.startsWith('Hyper Key sublayer'))
+const activatorRules = built.filter((r) =>
+  r.description.startsWith('Hyper Key layer activator'),
+)
 const layerKey = (description: string) => description.split('"')[1]
 
 type Basic = Extract<(typeof built)[number]['manipulators'][number], { type: 'basic' }>
@@ -28,8 +31,8 @@ const openApplications = built.flatMap((r) =>
 )
 
 test('every sublayer key holds the layer variable and clears it on release', () => {
-  assert.ok(layerRules.length > 0)
-  for (const r of layerRules) {
+  assert.ok(activatorRules.length > 0)
+  for (const r of activatorRules) {
     const [toggle] = basics(r)
     const setVar = (toggle.to ?? [])
       .flatMap((e) => ('set_variable' in e ? [e.set_variable] : []))
@@ -43,7 +46,7 @@ test('every sublayer key holds the layer variable and clears it on release', () 
 test('every sublayer command requires its own layer', () => {
   for (const r of layerRules) {
     const key = layerKey(r.description)
-    const commands = basics(r).slice(1)
+    const commands = basics(r)
     assert.ok(commands.length > 0)
     for (const m of commands) {
       const gated = (m.conditions ?? []).some(
@@ -56,9 +59,15 @@ test('every sublayer command requires its own layer', () => {
 
 test('no key is bound twice inside the same layer', () => {
   for (const r of layerRules) {
-    const keys = basics(r).slice(1).map(keyOf)
+    const keys = basics(r).map(keyOf)
     assert.equal(new Set(keys).size, keys.length, `duplicate key in ${r.description}`)
   }
+})
+
+test('layer activators are evaluated after every sublayer command', () => {
+  const firstActivator = built.indexOf(activatorRules[0])
+  const lastCommand = built.indexOf(layerRules[layerRules.length - 1])
+  assert.ok(firstActivator > lastCommand)
 })
 
 test('shell commands are single-spaced and start with open', () => {

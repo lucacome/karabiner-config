@@ -149,36 +149,51 @@ const isCommand = (v: Sublayer): v is LayerCommand => 'to' in v
 const describe = <T extends { description(d: string): T }>(b: T, d?: string) =>
   d ? b.description(d) : b
 
-const hyperRules = entries.map(([key, value]) => {
+const hyperRules = entries.flatMap(([key, value]) => {
   if (isCommand(value)) {
-    return rule(`Hyper Key + ${key}`).manipulators([
-      describe(
-        map(key, { optional: 'any' })
-          .condition(ifVar('hyper', 1), ifVar(LAYER_VAR, 0))
-          .to(value.to),
-        value.description,
-      ),
-    ])
+    return [
+      rule(`Hyper Key + ${key}`).manipulators([
+        describe(
+          map(key, { optional: 'any' })
+            .condition(ifVar('hyper', 1), ifVar(LAYER_VAR, 0))
+            .to(value.to),
+          value.description,
+        ),
+      ]),
+    ]
   }
 
-  return rule(`Hyper Key sublayer "${key}"`).manipulators([
-    // Holding the sublayer key enables it; releasing it disables it again.
-    // Only one sublayer is active at a time: pressing another sublayer key
-    // switches to it.
-    map(key, { optional: 'any' })
-      .condition(ifVar('hyper', 1))
-      .toVar(LAYER_VAR, key, 0)
-      .description(`Hold Hyper + ${key}`),
-    ...Object.entries(value as Partial<Record<FromKeyParam, LayerCommand>>).map(
-      ([commandKey, command]) =>
-        describe(
-          map(commandKey as FromKeyParam, { optional: 'any' })
-            .condition(ifVar(LAYER_VAR, key))
-            .to(command.to),
-          command.description,
-        ),
+  return [
+    rule(`Hyper Key sublayer "${key}"`).manipulators(
+      Object.entries(value as Partial<Record<FromKeyParam, LayerCommand>>).map(
+        ([commandKey, command]) =>
+          describe(
+            map(commandKey as FromKeyParam, { optional: 'any' })
+              .condition(ifVar(LAYER_VAR, key))
+              .to(command.to),
+            command.description,
+          ),
+      ),
     ),
-  ])
+  ]
+})
+
+// Activators go after every command so a command key is not swallowed when
+// the key is also a sublayer key (e.g. Hyper+o then b must open Brave).
+const layerActivatorRules = entries.flatMap(([key, value]) => {
+  if (isCommand(value)) return []
+
+  // Holding the sublayer key enables it; releasing it disables it again.
+  // Only one sublayer is active at a time: pressing another sublayer key
+  // switches to it.
+  return [
+    rule(`Hyper Key layer activator "${key}"`).manipulators([
+      map(key, { optional: 'any' })
+        .condition(ifVar('hyper', 1))
+        .toVar(LAYER_VAR, key, 0)
+        .description(`Hold Hyper + ${key}`),
+    ]),
+  ]
 })
 
 export const rules = [
@@ -192,4 +207,5 @@ export const rules = [
       .description('Caps Lock -> Hyper Key'),
   ]),
   ...hyperRules,
+  ...layerActivatorRules,
 ]
